@@ -395,7 +395,9 @@ export class DeepSeekAdapter extends LlmAdapter {
         ? { provider, id: model, name: model, inputModalities: ['text' as const] }
         : modelInfo(provider, configured),
       context: { contextWindow },
-      defaultMaxTokens: configured?.maxTokens ?? connection.maxTokens,
+      // Never advertise an output cap larger than the capacity we resolved;
+      // an oversized max_tokens is sent verbatim and rejected by the endpoint.
+      defaultMaxTokens: Math.min(configured?.maxTokens ?? connection.maxTokens, contextWindow),
       ...connection.defaults.thinking === 'disabled'
         ? {
           reasoning: {

@@ -1775,6 +1775,28 @@ describe('plugin registration and config', () => {
       .resolves.toMatchObject({ defaultMaxTokens: 4096 })
   })
 
+  it('clamps the output cap to the resolved context window', async () => {
+    // A per-model output cap that is larger than the capacity we resolved must
+    // not be sent to the wire verbatim: the oversized max_tokens would be
+    // rejected by the upstream runtime.
+    const adapter = adapterOf({
+      defaultContextWindow: 16_000,
+      maxTokens: 20_000,
+      models: [{ id: 'tight-context', contextWindow: 8_000, maxTokens: 32_000 }],
+    })
+    await expect(adapter.resolveModel('deepseek-official', 'tight-context'))
+      .resolves.toMatchObject({
+        context: { contextWindow: 8_000 },
+        defaultMaxTokens: 8_000,
+      })
+    // Uncatalogued models fall back to the adapter defaults and are clamped too.
+    await expect(adapter.resolveModel('deepseek-official', 'uncatalogued'))
+      .resolves.toMatchObject({
+        context: { contextWindow: 16_000 },
+        defaultMaxTokens: 16_000,
+      })
+  })
+
   it('rejects invalid context capacity when apply is called directly', async () => {
     const ctx = new Context()
     await ctx.plugin(LlmRuntime)
